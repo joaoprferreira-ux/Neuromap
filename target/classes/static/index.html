@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroMap</title>
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&f[]=cabinet-grotesk@500,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {--bg:#141827;--panel:#1a1f33;--panel-2:#20263d;--panel-3:#2a3150;--text:#e6e8ff;--muted:#98a0c5;--line:#2f3759;--accent:#7c6cff;--accent-2:#a58bff;--good:#39c37d;--warn:#f1c94f;--bad:#e26d72;--shadow:0 10px 32px rgba(0,0,0,.24);--radius:18px;--font-body:'Satoshi',system-ui,sans-serif;--font-head:'Cabinet Grotesk',system-ui,sans-serif;}
+    *{box-sizing:border-box} html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font-body)}
+    .app{display:grid;grid-template-rows:58px 1fr;height:100vh;overflow:hidden}
+    .topbar{display:flex;justify-content:space-between;align-items:center;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:12px} .logo{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 30% 30%, #ffb3e1, #8c57ff 65%, #5c39ff)}
+    .brand h1{margin:0;font-family:var(--font-head);font-size:20px;line-height:1} .brand small{display:block;color:var(--muted);margin-top:2px}
+    .btn-add{background:linear-gradient(135deg,var(--accent),#5f7bff);color:#fff;border:none;border-radius:12px;padding:10px 14px;font-weight:700;box-shadow:var(--shadow);cursor:pointer}
+    .layout{display:grid;grid-template-columns:330px 1fr;min-height:0}
+    .sidebar{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+    .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)} .tab{padding:14px 12px;background:transparent;border:none;color:var(--muted);font-weight:700} .tab.active{color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+    .content{padding:14px;overflow:auto;min-height:0}
+    .section{display:none} .section.active{display:block}
+    .summary{display:flex;justify-content:space-between;align-items:center;color:var(--muted);margin:6px 4px 12px;font-size:13px}
+    .card{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+    .place h3{margin:0 0 6px;font-size:16px;font-family:var(--font-head)} .meta{color:var(--muted);font-size:12px;margin-bottom:8px}
+    .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chip{font-size:12px;border-radius:999px;padding:5px 9px;background:#2a3354;color:#d3d7ff;border:1px solid #3a4570}.chip.good{background:rgba(57,195,125,.12);color:#90efba;border-color:rgba(57,195,125,.22)}.chip.warn{background:rgba(241,201,79,.12);color:#ffe28a;border-color:rgba(241,201,79,.22)}.chip.bad{background:rgba(226,109,114,.12);color:#ffb0b4;border-color:rgba(226,109,114,.22)}
+    .note{color:#b6bddf;font-size:13px;font-style:italic;line-height:1.35}
+    .filter{margin-bottom:12px}.filter label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}.field,.textarea,.select{width:100%;background:#151b2e;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit}.textarea{min-height:88px;resize:vertical}
+    .btn{width:100%;border:none;border-radius:12px;padding:11px 12px;font-weight:700;cursor:pointer}.btn.primary{background:var(--accent);color:white}.btn.secondary{background:#29314f;color:var(--text);border:1px solid var(--line)}
+    .subtabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.subtabs button{border:none;border-radius:12px;padding:11px;background:#232945;color:var(--muted);font-weight:700}.subtabs button.active{background:#30395d;color:var(--text)}
+    .status{background:#151b2e;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--muted);font-size:13px}
+    .mapWrap{position:relative;min-height:0}
+    #map{height:100%;width:100%}
+    .overlay{position:absolute;left:16px;top:16px;z-index:500;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 32px)}
+    .overlay .badge {background:rgba(26,31,51,.9);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:8px 10px;font-size:12px;color:var(--muted);} .bubble{display:flex;align-items:center;gap:8px;padding:8px 12px} .dot{width:10px;height:10px;border-radius:999px;display:inline-block;flex:0 0 10px} .pin-dot{background:#7de5ba;box-shadow:0 0 0 4px rgba(125,229,186,.12)} .admin-dot{background:#8f7bff;box-shadow:0 0 0 4px rgba(143,123,255,.12)} .calm-dot{background:#6fb7ff;box-shadow:0 0 0 4px rgba(111,183,255,.12)}
+    .floating{position:absolute;right:16px;top:16px;z-index:500;background:rgba(26,31,51,.94);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:12px;width:300px;box-shadow:var(--shadow)}
+    .small{font-size:12px;color:var(--muted)} .row{display:flex;gap:8px}.row > *{flex:1}
+    .empty{padding:16px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);font-size:13px}
+    .pin{width:18px;height:18px;border-radius:50%;background:#7de5ba;border:3px solid rgba(255,255,255,.9);box-shadow:0 8px 20px rgba(125,229,186,.3)}
+    @media (max-width: 1100px){.layout{grid-template-columns:1fr}.sidebar{order:2;height:45vh}.mapWrap{height:55vh}.floating{width:min(300px,calc(100% - 32px))}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="logo"></div><div><h1>NeuroMap</h1><small>Mapa sensorial colaborativo · Distrito do Porto</small></div></div>
+    <button class="btn-add" onclick="document.getElementById('exploreTab').click();document.getElementById('name').focus();">+ Adicionar Local</button>
+  </header>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="tabs">
+        <button class="tab active" id="exploreTab" onclick="showLeft('explore')">Explorar</button>
+        <button class="tab" id="filtersTab" onclick="showLeft('filters')">Filtros</button>
+      </div>
+      <div class="content">
+        <section id="exploreSection" class="section active">
+          <div class="summary"><span>Locais encontrados</span><strong id="resultsCount">0</strong></div>
+          <div id="placesList"></div>
+        </section>
+        <section id="filtersSection" class="section">
+          <div class="card"><div class="filter"><label>Ruído</label><select id="filterNoise" class="select" onchange="renderPlaces()"><option value="">Todos</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div><div class="filter"><label>Luz</label><select id="filterLight" class="select" onchange="renderPlaces()"><option value="">Todos</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div><div class="filter"><label>Multidão</label><select id="filterCrowd" class="select" onchange="renderPlaces()"><option value="">Todos</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div><div class="filter"><label>Tag</label><select id="filterTag" class="select" onchange="renderPlaces()"><option value="">Todas</option></select></div><button class="btn secondary" onclick="resetFilters()">Limpar filtros</button></div>
+        </section>
+        <section class="card">
+          <div class="subtabs"><button id="regBtn" class="active" onclick="switchAuth('register')">Registo</button><button id="logBtn" onclick="switchAuth('login')">Login</button></div>
+          <div id="registerPanel">
+            <input id="registerUsername" class="field" placeholder="Nome de utilizador"><br><br>
+            <input id="registerEmail" class="field" type="email" placeholder="Email"><br><br>
+            <input id="registerPassword" class="field" type="password" placeholder="Password"><br><br>
+            <button class="btn primary" onclick="register()">Criar conta</button>
+          </div>
+          <div id="loginPanel" style="display:none">
+            <input id="loginUsername" class="field" placeholder="Nome de utilizador"><br><br>
+            <input id="loginPassword" class="field" type="password" placeholder="Password"><br><br>
+            <button class="btn primary" onclick="login()">Entrar</button>
+          </div>
+          <div class="small" id="authState" style="margin-top:10px">Sem sessão iniciada.</div>
+          <button class="btn secondary" style="margin-top:10px" onclick="logout()">Terminar sessão</button>
+        </section>
+        <section class="card">
+          <div class="status" id="selectedLocation">Clica com o botão esquerdo no mapa para colocar um pin.</div><br>
+          <input id="name" class="field" placeholder="Nome do local"><br><br>
+          <div class="row"><select id="noiseLevel" class="select"><option value="1">Ruído 1</option><option value="2">Ruído 2</option><option value="3">Ruído 3</option><option value="4">Ruído 4</option><option value="5">Ruído 5</option></select><select id="lightLevel" class="select"><option value="1">Luz 1</option><option value="2">Luz 2</option><option value="3">Luz 3</option><option value="4">Luz 4</option><option value="5">Luz 5</option></select></div><br>
+          <select id="crowdLevel" class="select"><option value="1">Multidão 1</option><option value="2">Multidão 2</option><option value="3">Multidão 3</option><option value="4">Multidão 4</option><option value="5">Multidão 5</option></select><br><br>
+          <input id="tagsCsv" class="field" placeholder="silencioso, estudo, pausa"><br><br>
+          <textarea id="notes" class="textarea" placeholder="Notas sensoriais"></textarea><br><br>
+          <button class="btn primary" onclick="savePlace()">Guardar local</button>
+        </section>
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center"><strong>Avaliações</strong><span class="small">pendentes de aprovação</span></div><br>
+          <input id="reviewPlaceId" class="field" placeholder="ID do local"><br><br>
+          <select id="reviewRating" class="select"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select><br><br>
+          <textarea id="reviewComment" class="textarea" placeholder="Comentário"></textarea><br><br>
+          <button class="btn primary" onclick="submitReview()">Enviar comentário</button>
+          <div class="small" id="reviewState" style="margin-top:10px">A comunidade registada pode comentar; o admin aprova antes de publicar.</div>
+        </section>
+      </div>
+    </aside>
+    <main class="mapWrap">
+      <div id="map"></div>
+      <div class="overlay">
+        <div class="badge bubble"><span class="dot pin-dot"></span><span>Clique esquerdo para colocar pin</span></div>
+        <div class="badge bubble"><span class="dot admin-dot"></span><span>Comentários moderados por admin</span></div>
+        <div class="badge bubble"><span class="dot calm-dot"></span><span>Espaços sensoriais colaborativos</span></div>
+      </div>
+      <div class="floating"><strong>Leitura rápida</strong><div class="small" style="margin-top:6px">O pin temporário aparece no mapa ao clicar. Depois podes guardar o local com tags e notas.</div></div>
+    </main>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const map = L.map('map', { zoomControl: false }).setView([41.182, -8.609], 13);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  let jwtToken = ''; let selectedLatLng = null; let previewMarker = null; let allPlaces = []; let allTags = []; let markers = [];
+  function showLeft(which){document.getElementById('exploreSection').classList.toggle('active',which==='explore');document.getElementById('filtersSection').classList.toggle('active',which==='filters');document.getElementById('exploreTab').classList.toggle('active',which==='explore');document.getElementById('filtersTab').classList.toggle('active',which==='filters')}
+  function switchAuth(tab){document.getElementById('registerPanel').style.display=tab==='register'?'block':'none';document.getElementById('loginPanel').style.display=tab==='login'?'block':'none';document.getElementById('regBtn').classList.toggle('active',tab==='register');document.getElementById('logBtn').classList.toggle('active',tab==='login')}
+  function authHeaders(){return jwtToken?{Authorization:`Bearer ${jwtToken}`}:{}}
+  map.on('click', e => { if (e.originalEvent && e.originalEvent.button !== 0) return; selectedLatLng = e.latlng; if (previewMarker) previewMarker.setLatLng(e.latlng); else previewMarker = L.marker(e.latlng, { icon: L.divIcon({className:'', html:'<div class="pin"></div>', iconSize:[18,18], iconAnchor:[9,9]}) }).addTo(map); previewMarker.bindPopup('Pin temporário').openPopup(); document.getElementById('selectedLocation').textContent = `Pin colocado em ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}.`; });
+  async function register(){const payload={username:registerUsername.value,email:registerEmail.value,password:registerPassword.value};const r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok){authState.textContent='Não foi possível criar a conta.';return;}const d=await r.json();jwtToken=d.token;authState.textContent=`Conta criada e sessão iniciada: ${d.username}`;switchAuth('login')}
+  async function login(){const payload={username:loginUsername.value,password:loginPassword.value};const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok){authState.textContent='Login inválido.';return;}const d=await r.json();jwtToken=d.token;authState.textContent=`Sessão ativa: ${d.username}`}
+  function logout(){jwtToken='';authState.textContent='Sessão terminada.'}
+  function clearMarkers(){markers.forEach(m=>map.removeLayer(m));markers=[]}
+  function getFilteredPlaces(){const noise=filterNoise.value, light=filterLight.value, crowd=filterCrowd.value, tag=filterTag.value; return allPlaces.filter(p=>(!noise||String(p.noiseLevel)===noise)&&(!light||String(p.lightLevel)===light)&&(!crowd||String(p.crowdLevel)===crowd)&&(!tag||(p.tags||[]).includes(tag))) }
+  function markerColor(p){const score=Math.round((p.noiseLevel+p.lightLevel+p.crowdLevel)/3);return ['#d7e7e4','#b9d6d2','#8ab8b6','#5f9896','#2d7779'][score-1]||'#5f9896'}
+  function renderPlaces(){const places=getFilteredPlaces();clearMarkers();placesList.innerHTML='';resultsCount.textContent=`${places.length}`; if(!places.length){placesList.innerHTML='<div class="empty">Sem resultados. Ajusta os filtros ou adiciona um local.</div>';return;} places.forEach(place=>{const icon=L.divIcon({className:'',html:`<div style="width:18px;height:18px;border-radius:999px;background:${markerColor(place)};border:2px solid rgba(255,255,255,.95);box-shadow:0 6px 16px rgba(0,0,0,.16)"></div>`,iconSize:[18,18],iconAnchor:[9,9]});const marker=L.marker([place.latitude,place.longitude],{icon}).addTo(map);marker.bindPopup(`<strong>${place.name}</strong><br>Autor: ${place.username}<br>Ruído: ${place.noiseLevel}/5<br>Luz: ${place.lightLevel}/5<br>Multidão: ${place.crowdLevel}/5<br>Tags: ${(place.tags||[]).join(', ')||'-'}<br>Comentários: ${(place.reviews||[]).length}`); marker.on('click',()=>openPlacePopup(place));markers.push(marker);const item=document.createElement('article');item.className='card place';item.onclick=()=>openPlacePopup(place);item.style.cursor='pointer';item.innerHTML=`<h3>${place.name}</h3><div class='meta'>por ${place.username}</div><div class='chips'>${place.noiseLevel<=2?`<span class='chip good'>Silencioso</span>`:`<span class='chip bad'>Mais ruído</span>`}${place.lightLevel<=2?`<span class='chip warn'>Suave</span>`:`<span class='chip bad'>Intenso</span>`}${place.crowdLevel<=2?`<span class='chip good'>Pouco</span>`:`<span class='chip warn'>Movimento</span>`}</div><div class='chips'>${(place.tags||[]).map(t=>`<span class='chip'>${t}</span>`).join('')}</div><div class='note'>${place.notes||'Sem notas.'}</div><div class='small' style='margin-top:8px'>ID ${place.id} · ${place.reviews?place.reviews.length:0} avaliação(ões)</div><button class='btn secondary' style='margin-top:10px' onclick='event.stopPropagation();reviewPlace(${place.id})'>Avaliar este espaço</button>`; placesList.appendChild(item)})}
+  async function loadPlaces(){const r=await fetch('/api/places'); allPlaces=await r.json(); renderPlaces()}
+  async function loadTags(){const r=await fetch('/api/tags'); allTags=await r.json(); filterTag.innerHTML='<option value="">Todas</option>'; allTags.forEach(t=>{const o=document.createElement('option');o.value=t.name;o.textContent=t.name;filterTag.appendChild(o)})}
+  function resetFilters(){filterNoise.value='';filterLight.value='';filterCrowd.value='';filterTag.value='';renderPlaces()}
+  async function savePlace(){if(!jwtToken){authState.textContent='Precisas de iniciar sessão para guardar.';return} if(!selectedLatLng){selectedLocation.textContent='Primeiro coloca um pin no mapa.';return} const payload={name:name.value,latitude:selectedLatLng.lat,longitude:selectedLatLng.lng,noiseLevel:parseInt(noiseLevel.value,10),lightLevel:parseInt(lightLevel.value,10),crowdLevel:parseInt(crowdLevel.value,10),notes:notes.value,tagsCsv:tagsCsv.value}; const r=await fetch('/api/places',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify(payload)}); if(!r.ok){authState.textContent='Não foi possível guardar o local.';return} name.value='';notes.value='';tagsCsv.value=''; if(previewMarker){map.removeLayer(previewMarker);previewMarker=null} selectedLatLng=null; selectedLocation.textContent='Local guardado com sucesso.'; await loadTags(); await loadPlaces()}
+  function reviewPlace(id){reviewPlaceId.value=id; window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'})}
+  async function submitReview(){if(!jwtToken){reviewState.textContent='Precisas de iniciar sessão para comentar.';return} const payload={rating:parseInt(reviewRating.value,10),comment:reviewComment.value}; const placeId=reviewPlaceId.value; const r=await fetch(`/api/reviews/places/${placeId}`,{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify(payload)}); if(!r.ok){reviewState.textContent='Não foi possível enviar o comentário.';return} reviewComment.value=''; reviewState.textContent='Comentário enviado e pendente de aprovação.'; await loadPlaces()}
+  function openPlacePopup(place){document.getElementById('placePopup').style.display='flex';document.getElementById('placePopupContent').innerHTML=`<h2 style="margin:0 0 6px;font-family:var(--font-head)">${place.name}</h2><div class="small" style="margin-bottom:10px">por ${place.username}</div><div class="chips" style="margin-bottom:10px">${place.noiseLevel<=2?`<span class='chip good'>Silencioso</span>`:`<span class='chip bad'>Mais ruído</span>`}${place.lightLevel<=2?`<span class='chip warn'>Suave</span>`:`<span class='chip bad'>Intenso</span>`}${place.crowdLevel<=2?`<span class='chip good'>Pouco</span>`:`<span class='chip warn'>Movimento</span>`}</div><div class="row" style="margin-bottom:10px"><div class="card" style="margin:0;flex:1;background:#1f2640"><div class="small">Ruído</div><strong style="font-size:24px;color:#7af0a7">${place.noiseLevel}</strong></div><div class="card" style="margin:0;flex:1;background:#1f2640"><div class="small">Luz</div><strong style="font-size:24px;color:#ffdb69">${place.lightLevel}</strong></div><div class="card" style="margin:0;flex:1;background:#1f2640"><div class="small">Lotação</div><strong style="font-size:24px;color:#9be6ff">${place.crowdLevel}</strong></div></div><div class="note" style="margin-bottom:10px">${place.notes||'Sem notas.'}</div><div class="chips">${(place.tags||[]).map(t=>`<span class='chip'>${t}</span>`).join('')}</div><div class="small" style="margin-top:12px">Comentários aprovados: ${(place.reviews||[]).length}</div><button class="btn secondary" style="margin-top:12px" onclick="reviewPlace(${place.id})">Avaliar este espaço</button>`}
+  function closePlacePopup(){document.getElementById('placePopup').style.display='none'}
+  loadTags();loadPlaces();switchAuth('register');
+</script>
+<div id='placePopup' style='display:none;position:fixed;inset:0;background:rgba(7,10,18,.58);backdrop-filter:blur(6px);z-index:2000;align-items:center;justify-content:center;padding:24px;'><div id='placePopupCard' style='width:min(420px,100%);background:#171b2b;border:1px solid #313a60;border-radius:22px;box-shadow:0 22px 70px rgba(0,0,0,.4);padding:18px;position:relative;'><button onclick="closePlacePopup()" style="position:absolute;right:12px;top:10px;background:transparent;border:none;color:#b8bedc;font-size:22px;cursor:pointer">×</button><div id='placePopupContent'></div></div></div>
+</body>
+</html>
